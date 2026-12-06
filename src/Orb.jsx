@@ -6,7 +6,6 @@ const DOTS = 7000;   // how many dots make the sphere
 const SHELL = 0.18;  // how thick the layer of dust is (0 = a thin surface, 0.5 = half the sphere deep)
 const HOLE = 0.84;   // the empty window in the middle for the status text (0.84 = 84% of the radius)
 const SPARKLE = 0.45; // how strongly the dots twinkle (0 = steady light)
-const TILT = 0.4;    // how much the sphere leans towards you, radians
 const SPIN = 0.18;   // rotation speed when silent
 const SPIN_BOOST = 0.5; // how much the voice speeds up the rotation
 const SCATTER = 1.1; // how far the farthest dots fly at full voice (1.1 = a bit more than the radius)
@@ -114,7 +113,7 @@ export default function Orb({ source }) {
       const cx = w / 2, cy = h / 2, R = Math.min(w * 0.38, h * 0.3); // on a narrow phone the sphere may take more of the width
 
       const breathe = 1 + 0.015 * Math.sin(t * 1.3); // even in silence it breathes a little
-      const [ca, sa, ct, st] = [Math.cos(angle), Math.sin(angle), Math.cos(TILT), Math.sin(TILT)];
+      const [ca, sa] = [Math.cos(angle), Math.sin(angle)];
       const tint = Math.min(1, CALM_TINT + level * TINT); // silent: almost silver; speaking: colors flow in
 
       for (const p of points) {
@@ -124,11 +123,11 @@ export default function Orb({ source }) {
         const fly = still ? 0 : SCATTER * energy * p.far * (0.55 + 0.45 * Math.sin(t * p.beat + p.seed * 3));
         const px = p.x + p.fx * fly, py = p.y + p.fy * fly, pz = p.z + p.fz * fly;
 
-        // turn around the vertical axis, then lean towards the viewer
-        const x = px * ca + pz * sa;
-        const z0 = -px * sa + pz * ca;
-        const y = py * ct - z0 * st;
-        const z = Math.min(1.5, py * st + z0 * ct); // -1 = far side, +1 = facing you
+        // turn like clock hands: around the axis that points at you.
+        // On a screen y grows downwards, so a growing angle turns clockwise.
+        const x = px * ca - py * sa;
+        const y = px * sa + py * ca;
+        const z = Math.min(1.5, pz); // -1 = far side, +1 = facing you
 
         const scale = 2.6 / (2.6 - z); // perspective: closer dots sit further from the center
         const r = R * breathe * scale;
