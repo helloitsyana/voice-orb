@@ -16,7 +16,16 @@ const FALL = 0.018;  // how fast they settle back when the voice gets quieter
 const DOT = 1;       // dot size
 const TINT = 7;        // how quickly the voice paints the dots (bigger = more color at a quiet voice)
 const CALM_TINT = 0.12; // a hint of color even in silence
-const COLORS = [[90, 225, 230], [95, 165, 255], [175, 155, 255]]; // turquoise → sky blue → lavender
+// Colors of light through a prism (thin-film iridescence), taken from the reference:
+// amber → gold → icy white-blue → turquoise → electric violet → magenta, and around again
+const COLORS = [
+  [235, 150, 60],   // amber
+  [245, 215, 110],  // gold
+  [215, 240, 255],  // icy white-blue
+  [70, 215, 225],   // turquoise
+  [105, 85, 255],   // electric violet
+  [215, 70, 220],   // magenta
+];
 
 // A repeatable «random» number 0…1 for dot i: the same every reload, so the cloud keeps its shape
 const rand = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -49,7 +58,7 @@ function flight(x, y, z, i) {
   return { fx: dx / len, fy: dy / len, fz: dz / len, far: 0.08 + 0.92 * rand(i, 4) ** 3, beat: 0.6 + rand(i, 5) * 1.2 };
 }
 
-// A color between pink, violet and blue; u goes 0 → 1 and wraps around
+// A color from the prism palette; u goes 0 → 1 and wraps around
 function iridescent(u) {
   const k = (((u % 1) + 1) % 1) * COLORS.length;
   const a = COLORS[Math.floor(k)], b = COLORS[(Math.floor(k) + 1) % COLORS.length], f = k % 1;
@@ -103,8 +112,8 @@ export default function Orb({ source }) {
 
       const cx = w / 2, cy = h / 2, R = Math.min(w * 0.38, h * 0.3); // on a narrow phone the sphere may take more of the width
       const glow = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.7);
-      glow.addColorStop(0, `rgba(95,165,255,${0.04 + level * 0.4})`);
-      glow.addColorStop(0.45, `rgba(90,225,230,${level * 0.14})`);
+      glow.addColorStop(0, `rgba(105,85,255,${0.04 + level * 0.4})`);
+      glow.addColorStop(0.45, `rgba(235,150,60,${level * 0.14})`);
       glow.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
