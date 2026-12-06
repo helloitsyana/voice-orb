@@ -189,7 +189,6 @@ export default function App() {
         </button>
       </div>
 
-      <footer>Voice Orb · a voice assistant made of dust</footer>
     </main>
   );
 }
