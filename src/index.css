@@ -111,7 +111,13 @@ main {
 .mic.on:hover { background: #fff; }
 
 
+/* the demo link sits at the very bottom of the screen, away from the buttons */
 .link {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  translate: -50% 0;
+  white-space: nowrap;
   border: 0;
   background: none;
   font-size: 13px;

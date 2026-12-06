@@ -24,8 +24,10 @@ const glue = (text) => text.replace(/(?<=^|\s)([\p{L}’]{1,3}) /gu, '$1 ');
 const quiet = { read: () => null, close() {} };
 
 // One screen, always with the assistant. Two controls:
-//   mic: does the assistant hear you?   ✕: stop the assistant right now
-// muted → (mic on) → listening → thinking → speaking → listening … (mic off or ✕) → muted
+//   mic: does the assistant hear you? (off = muted, you're still in the conversation)
+//   ✕: leave the conversation
+// off → (mic on) → listening → thinking → speaking → listening …
+//   mic off → muted (✕ still works) · ✕ → off (the demo link comes back)
 export default function App() {
   const source = useRef(null);   // the sound the orb follows: your mic, a pretend voice or nothing
   const timer = useRef(null);    // the pending «next step», so it can be cancelled
@@ -34,7 +36,7 @@ export default function App() {
   const micOn = useRef(false);   // the mic switch, read inside callbacks
   const demo = useRef(0);        // demo: how many lines the pretend user still has
   const isDemo = useRef(false);
-  const [mode, setMode] = useState('muted');
+  const [mode, setMode] = useState('off');
   const [mic, setMic] = useState(false); // the same switch, for drawing the button
   const [reply, setReply] = useState('');
   const [error, setError] = useState('');
@@ -85,7 +87,7 @@ export default function App() {
     } catch {
       setError('The microphone is blocked. Allow it in the browser, or try the demo.');
       switchMic(false);
-      setMode('muted');
+      setMode((m) => (m === 'off' ? 'off' : 'muted')); // outside a conversation, stay outside
       return;
     }
     // switched off or stopped while the mic was opening: let it go
@@ -143,7 +145,7 @@ export default function App() {
     });
   }
 
-  // ✕ stop the assistant right now: no answer, no listening
+  // ✕ leave the conversation: no answer, no listening
   function stop() {
     turn.current++;
     clearTimeout(timer.current);
@@ -152,12 +154,13 @@ export default function App() {
     source.current = null;
     switchMic(false);
     setReply('');
-    setMode('muted');
+    setError(''); // a fresh start: old messages go too
+    setMode('off');
   }
 
   // one or two words: they live in the middle of the sphere
-  const status = { muted: 'Mic off', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking' }[mode];
-  const busy = mode !== 'muted'; // is there anything for ✕ to stop
+  const status = { off: 'Mic off', muted: 'Muted', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking' }[mode];
+  const inside = mode !== 'off'; // in a conversation: ✕ works, the demo link hides
 
   return (
     <main>
@@ -179,12 +182,12 @@ export default function App() {
             aria-label="Microphone">
             {mic ? <MicIcon /> : <MicOffIcon />}
           </button>
-          <button className="btn" onClick={stop} disabled={!busy} aria-label="Stop the assistant">
+          <button className="btn" onClick={stop} disabled={!inside} aria-label="Leave the conversation">
             <CloseIcon />
           </button>
         </div>
 
-        <button className={busy ? 'link gone' : 'link'} onClick={startDemo} tabIndex={busy ? -1 : 0}>
+        <button className={inside ? 'link gone' : 'link'} onClick={startDemo} tabIndex={inside ? -1 : 0}>
           No mic? Try a demo conversation
         </button>
       </div>
