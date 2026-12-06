@@ -2,6 +2,8 @@
 
 A voice assistant interface made of dust: 11,000 dots on a canvas that listen to your voice and scatter as you speak.
 
+**Live:** [voice-orb-topaz.vercel.app](https://voice-orb-topaz.vercel.app)
+
 ## How it works
 
 - **One button.** The mic is the conversation: turn it on and the assistant listens, thinks and answers, then listens again. Turn it off and everything stops at once, even mid-sentence.
