@@ -6,8 +6,8 @@ const DOTS = 7000;   // how many dots make the sphere
 const SHELL = 0.18;  // how thick the layer of dust is (0 = a thin surface, 0.5 = half the sphere deep)
 const HOLE = 0.84;   // the empty window in the middle for the status text (0.84 = 84% of the radius)
 const SPARKLE = 0.45; // how strongly the dots twinkle (0 = steady light)
-const SPIN = 0.07;   // rotation speed when silent (0.07 ≈ one turn in 90 seconds)
-const SPIN_BOOST = 0.2; // how much the voice speeds up the rotation
+const SPIN = 0.023;  // rotation speed when silent (0.023 ≈ one turn in 4.5 minutes)
+const SPIN_BOOST = 0.07; // how much the voice speeds up the rotation
 const SCATTER = 1.1; // how far the farthest dots fly at full voice (1.1 = a bit more than the radius)
 const LOUD = 6;      // how much voice it takes to scatter: bigger = scatters at a quieter voice
 const FADE = 0.7;    // how much a flying dot fades, like dust (0 = no fading)
