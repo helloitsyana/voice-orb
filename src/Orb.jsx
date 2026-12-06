@@ -2,7 +2,9 @@ import { useEffect, useRef } from 'react';
 import { BANDS } from './voice';
 
 // Knobs
-const DOTS = 2000;   // how many dots make the sphere
+const DOTS = 7000;   // how many dots make the sphere
+const SHELL = 0.18;  // how thick the layer of dust is (0 = a thin surface, 0.5 = half the sphere deep)
+const SPARKLE = 0.45; // how strongly the dots twinkle (0 = steady light)
 const TILT = 0.4;    // how much the sphere leans towards you, radians
 const SPIN = 0.18;   // rotation speed when silent
 const SPIN_BOOST = 0.5; // how much the voice speeds up the rotation
@@ -11,7 +13,7 @@ const LOUD = 6;      // how much voice it takes to scatter: bigger = scatters at
 const FADE = 0.7;    // how much a flying dot fades, like dust (0 = no fading)
 const RISE = 0.05;   // how fast the dots follow a louder voice (1 = instantly, 0.05 = very slowly)
 const FALL = 0.018;  // how fast they settle back when the voice gets quieter
-const DOT = 0.75;    // dot size
+const DOT = 1;       // dot size
 const TINT = 7;        // how quickly the voice paints the dots (bigger = more color at a quiet voice)
 const CALM_TINT = 0.12; // a hint of color even in silence
 const COLORS = [[90, 225, 230], [95, 165, 255], [175, 155, 255]]; // turquoise → sky blue → lavender
@@ -19,19 +21,23 @@ const COLORS = [[90, 225, 230], [95, 165, 255], [175, 155, 255]]; // turquoise �
 // A repeatable «random» number 0…1 for dot i: the same every reload, so the cloud keeps its shape
 const rand = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 
-// Dots spread evenly over a sphere: the «golden angle» trick (Fibonacci sphere).
+// Dust, not a grid: every dot gets a random place inside a thick shell.
+// Seen from the front, a shell looks denser at the edge and see-through in the middle.
 // Each dot listens to one band: dots at the equator hear the low voice, dots near the poles the high voice.
 // Each dot also gets its own way to fly when the sphere scatters: a direction and a distance.
 const points = Array.from({ length: DOTS }, (_, i) => {
-  const y = 1 - (2 * (i + 0.5)) / DOTS;
-  const ring = Math.sqrt(1 - y * y);
-  const a = i * Math.PI * (3 - Math.sqrt(5));
+  const y0 = rand(i, 6) * 2 - 1;                 // a random point on the sphere…
+  const ring = Math.sqrt(1 - y0 * y0);
+  const a = rand(i, 7) * Math.PI * 2;
+  const depth = 1 - SHELL * rand(i, 8) ** 1.5;   // …pushed a little inside, most dots stay near the surface
+  const x = Math.cos(a) * ring * depth, y = y0 * depth, z = Math.sin(a) * ring * depth;
   return {
-    x: Math.cos(a) * ring, y, z: Math.sin(a) * ring,
-    band: Math.min(BANDS - 1, Math.floor(Math.abs(y) * BANDS)),
-    hue: Math.atan2(y, Math.cos(a) * ring) / (2 * Math.PI) + 0.5, // where on the rainbow this dot sits
-    seed: (i * 2.399) % (2 * Math.PI),
-    ...flight(Math.cos(a) * ring, y, Math.sin(a) * ring, i),
+    x, y, z,
+    band: Math.min(BANDS - 1, Math.floor(Math.abs(y0) * BANDS)),
+    hue: Math.atan2(y0, Math.cos(a) * ring) / (2 * Math.PI) + 0.5, // where on the rainbow this dot sits
+    seed: rand(i, 9) * Math.PI * 2,
+    size: 0.35 + 1.6 * rand(i, 10) ** 4,         // mostly tiny, a few bigger sparkles
+    ...flight(x, y, z, i),
   };
 });
 
@@ -127,9 +133,10 @@ export default function Orb({ source }) {
 
         const mix = Math.min(1, tint + away);
         const [cr, cg, cb] = iridescent(p.hue + t * 0.05).map((c) => 225 + (c - 225) * mix);
-        ctx.fillStyle = `rgba(${cr | 0},${cg | 0},${cb | 0},${(0.1 + front * 0.75) * (1 - away * FADE)})`;
+        const twinkle = 1 - SPARKLE * (0.5 + 0.5 * Math.sin(t * p.beat * 2.5 + p.seed * 7)); // each dot flickers on its own
+        ctx.fillStyle = `rgba(${cr | 0},${cg | 0},${cb | 0},${(0.25 + front * 0.6) * twinkle * (1 - away * FADE)})`;
         ctx.beginPath();
-        ctx.arc(cx + x * r, cy + y * r, DOT * (0.45 + front * 1.05), 0, Math.PI * 2);
+        ctx.arc(cx + x * r, cy + y * r, DOT * p.size * (0.7 + front * 0.6), 0, Math.PI * 2);
         ctx.fill();
       }
       raf = requestAnimationFrame(frame);
