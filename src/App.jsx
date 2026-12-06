@@ -4,7 +4,9 @@ import { openMic, fakeVoice } from './voice';
 
 // Knobs
 const THINK_MS = 1800;  // how long the assistant «thinks» before it answers
-const DEMO_TALK_MS = 3500; // in the demo, how long the pretend user speaks before the assistant answers
+const SPEECH_LEVEL = 0.08; // how loud counts as speech (0…1); raise it in a noisy room
+const PAUSE_MS = 1200;      // this much quiet after you spoke = you're done, the assistant answers
+const GIVE_UP_MS = 8000;    // if you say nothing for this long, the assistant stops listening
 
 // The assistant is simulated: it answers with one of these lines, in turn
 const REPLIES = [
@@ -50,8 +52,25 @@ export default function App() {
     }
     if (id !== turn.current) return;
     setMode('listening');
-    if (demo) timer.current = setTimeout(think, DEMO_TALK_MS); // the pretend user finishes on their own
   }
+
+  // While listening: notice when you start talking, and when you've finished.
+  // Nobody presses «send» in a conversation: a pause is the signal.
+  useEffect(() => {
+    if (mode !== 'listening') return;
+    let start, spoke = false, lastLoud, raf;
+    function check(now) {
+      start ??= now; // the first frame marks when listening began
+      const bands = source.current?.read() ?? [];
+      const loudness = bands.reduce((a, b) => a + b, 0) / (bands.length || 1);
+      if (loudness > SPEECH_LEVEL) { spoke = true; lastLoud = now; }
+      if (spoke && now - lastLoud > PAUSE_MS) return think();        // you spoke, then paused
+      if (!spoke && now - start > GIVE_UP_MS) return finish();       // you never said anything
+      raf = requestAnimationFrame(check);
+    }
+    raf = requestAnimationFrame(check);
+    return () => cancelAnimationFrame(raf);
+  }, [mode]);
 
   // 2. Thinking: the mic is off, the orb waits for the «answer»
   function think() {
@@ -87,7 +106,7 @@ export default function App() {
   // what the round button does and shows in each state
   const button = {
     idle: { onClick: () => listen(false), label: 'Start talking', icon: <MicIcon /> },
-    listening: { onClick: think, label: 'Done, send', icon: <SendIcon /> },
+    listening: { onClick: finish, label: 'Stop', icon: <span className="stop" /> },
     thinking: { onClick: finish, label: 'Stop', icon: <span className="stop" /> },
     speaking: { onClick: finish, label: 'Stop', icon: <span className="stop" /> },
   }[mode];
@@ -153,15 +172,6 @@ function MicIcon() {
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
       <rect x="9" y="3" width="6" height="11" rx="3" />
       <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-    </svg>
-  );
-}
-
-// an arrow up: «I'm done, send it»
-function SendIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 19V5M6 11l6-6 6 6" />
     </svg>
   );
 }
