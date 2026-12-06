@@ -4,7 +4,7 @@ import { BANDS } from './voice';
 // Knobs
 const DOTS = 7000;   // how many dots make the sphere
 const SHELL = 0.18;  // how thick the layer of dust is (0 = a thin surface, 0.5 = half the sphere deep)
-const HOLE = 0.42;   // the empty window in the middle for the status text (0.42 = 42% of the radius)
+const HOLE = 0.84;   // the empty window in the middle for the status text (0.84 = 84% of the radius)
 const SPARKLE = 0.45; // how strongly the dots twinkle (0 = steady light)
 const TILT = 0.4;    // how much the sphere leans towards you, radians
 const SPIN = 0.18;   // rotation speed when silent
@@ -112,12 +112,6 @@ export default function Orb({ source }) {
       ctx.globalCompositeOperation = 'lighter'; // overlapping light adds up, like real glow
 
       const cx = w / 2, cy = h / 2, R = Math.min(w * 0.38, h * 0.3); // on a narrow phone the sphere may take more of the width
-      const glow = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.7);
-      glow.addColorStop(0, `rgba(105,85,255,${0.04 + level * 0.4})`);
-      glow.addColorStop(0.45, `rgba(235,150,60,${level * 0.14})`);
-      glow.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, w, h);
 
       const breathe = 1 + 0.015 * Math.sin(t * 1.3); // even in silence it breathes a little
       const [ca, sa, ct, st] = [Math.cos(angle), Math.sin(angle), Math.cos(TILT), Math.sin(TILT)];
