@@ -5,7 +5,6 @@
   --edge: rgb(255 255 255 / 0.09);
   --text: #ededef;
   --muted: #85858c;
-  --rec: #ff5a6e;
   font-family: Inter, system-ui, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -85,93 +84,32 @@ main {
   text-wrap: balance;
 }
 
-/* Knobs for the stretch */
-:root {
-  --open-width: 116px;                     /* how wide the pill gets in a conversation */
-  --stretch: 0.5s cubic-bezier(0.32, 0.72, 0, 1); /* fast start, soft landing */
-}
+/* two round glass buttons side by side: the mic switch and ✕ */
+.bar { display: flex; gap: 16px; }
 
-/* the mic and the ✕: the ✕ hangs to the right, so the pill itself stays in the middle of the screen */
-.bar { position: relative; }
-
-/* one glass shape: a 60px circle that stretches into a pill */
-.voice, .close {
+.btn {
+  width: 60px;
   height: 60px;
-  border-radius: 999px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--text);
   background: var(--glass);
   border: 1px solid var(--edge);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 20px 40px rgb(0 0 0 / 0.4);
+  transition: background 0.25s, color 0.25s, opacity 0.25s, scale 0.15s;
 }
-.voice {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  width: 60px;
-  overflow: hidden;
-  transition: width var(--stretch);
-}
-.voice.open { width: var(--open-width); }
+.btn:hover { background: rgb(255 255 255 / 0.1); }
+.btn:active { scale: 0.92; }
+.btn:disabled { opacity: 0.35; cursor: default; scale: 1; background: var(--glass); } /* nothing to stop yet */
+.btn:focus-visible, .link:focus-visible { outline: 2px solid #9b8cff; outline-offset: 3px; }
 
-/* the dot and the time: hidden in the circle, fade in once the pill has room */
-.recording {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.open .recording { opacity: 1; transition: opacity 0.3s 0.2s; } /* wait 0.2s for the stretch */
-.time { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--muted); }
+/* mic on: the button lights up white, so it's clear at a glance that you can be heard */
+.mic.on { background: var(--text); color: #000; }
+.mic.on:hover { background: #fff; }
 
-/* the mic button fills the circle and dissolves when the conversation starts */
-.round {
-  flex: none;
-  width: 58px;
-  height: 58px;
-  border: 0;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: transparent;
-  transition: background 0.2s, transform 0.3s, opacity 0.2s;
-}
-.round:hover { background: rgb(255 255 255 / 0.06); }
-.round:active { transform: scale(0.92); }
-.open .round { opacity: 0; transform: scale(0.6); pointer-events: none; }
-
-/* ✕: a separate circle to the right of the pill */
-.close {
-  position: absolute;
-  top: 0;
-  left: calc(100% + 12px);
-  width: 60px;
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-  transition: opacity 0.3s 0.15s, scale 0.4s var(--stretch), color 0.2s;
-}
-.close:hover { color: var(--text); }
-.close:active { scale: 0.92; }
-.close.gone { opacity: 0; scale: 0.6; pointer-events: none; transition: opacity 0.15s, scale 0.2s; }
-
-.link:focus-visible, .close:focus-visible { outline: 2px solid #9b8cff; outline-offset: 3px; }
-.round:focus-visible { outline: 2px solid #9b8cff; outline-offset: -4px; } /* inside: the pill clips anything outside */
-
-/* a red dot that pulses while recording */
-.rec {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--rec);
-  animation: pulse 1.2s ease-in-out infinite;
-}
-@keyframes pulse { 50% { opacity: 0.3; } }
-.rec.off { background: var(--muted); animation: none; } /* grey and still while it thinks or speaks */
 
 .link {
   border: 0;
@@ -204,6 +142,5 @@ footer {
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .rec, .shimmer, .status { animation: none; }
-  .voice { transition: none; }
+  .shimmer, .status { animation: none; }
 }
