@@ -76,17 +76,17 @@ export default function Orb({ source, mood }) {
     let raf, last = performance.now(), angle = 0, level = 0;
     let think = 0, stir = 1; // 0…1 how much the orb is «thinking»; how strong the scatter is right now
 
-    // sharp on retina screens: draw at 2× the pixels and scale back
-    function fit() {
+    // sharp on retina screens: draw at 2× the pixels and scale back.
+    // Checked at the start of every frame, right before drawing: resizing a canvas wipes it,
+    // and a separate resize watcher could wipe it after the frame was drawn (a blank flash).
+    function fit(width, height) {
       const dpr = Math.min(2, devicePixelRatio);
-      const { width, height } = el.getBoundingClientRect();
-      el.width = width * dpr;
-      el.height = height * dpr;
+      const pw = Math.round(width * dpr), ph = Math.round(height * dpr);
+      if (el.width === pw && el.height === ph) return;
+      el.width = pw;
+      el.height = ph;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    fit();
-    const watch = new ResizeObserver(fit);
-    watch.observe(el);
 
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -110,6 +110,7 @@ export default function Orb({ source, mood }) {
 
       // 3. Draw
       const { width: w, height: h } = el.getBoundingClientRect();
+      fit(w, h);
       ctx.globalCompositeOperation = 'source-over';
       ctx.clearRect(0, 0, w, h);
       ctx.globalCompositeOperation = 'lighter'; // overlapping light adds up, like real glow
@@ -152,7 +153,7 @@ export default function Orb({ source, mood }) {
       raf = requestAnimationFrame(frame);
     }
     raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); watch.disconnect(); };
+    return () => cancelAnimationFrame(raf);
   }, [source]);
 
   return <canvas ref={canvas} className="orb" role="img" aria-label="A sphere of dots that moves with your voice" />;
