@@ -6,7 +6,9 @@ const DOTS = 2000;   // how many dots make the sphere
 const TILT = 0.4;    // how much the sphere leans towards you, radians
 const SPIN = 0.18;   // rotation speed when silent
 const SPIN_BOOST = 0.5; // how much the voice speeds up the rotation
-const PUSH = 0.55;   // how far the dots fly out at full voice (0.55 = 55% of the radius)
+const SCATTER = 1.1; // how far the farthest dots fly at full voice (1.1 = a bit more than the radius)
+const LOUD = 6;      // how much voice it takes to scatter: bigger = scatters at a quieter voice
+const FADE = 0.7;    // how much a flying dot fades, like dust (0 = no fading)
 const RISE = 0.05;   // how fast the dots follow a louder voice (1 = instantly, 0.05 = very slowly)
 const FALL = 0.018;  // how fast they settle back when the voice gets quieter
 const DOT = 0.75;    // dot size
@@ -14,8 +16,12 @@ const TINT = 7;        // how quickly the voice paints the dots (bigger = more c
 const CALM_TINT = 0.12; // a hint of color even in silence
 const COLORS = [[90, 225, 230], [95, 165, 255], [175, 155, 255]]; // turquoise → sky blue → lavender
 
+// A repeatable «random» number 0…1 for dot i: the same every reload, so the cloud keeps its shape
+const rand = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+
 // Dots spread evenly over a sphere: the «golden angle» trick (Fibonacci sphere).
 // Each dot listens to one band: dots at the equator hear the low voice, dots near the poles the high voice.
+// Each dot also gets its own way to fly when the sphere scatters: a direction and a distance.
 const points = Array.from({ length: DOTS }, (_, i) => {
   const y = 1 - (2 * (i + 0.5)) / DOTS;
   const ring = Math.sqrt(1 - y * y);
@@ -25,8 +31,17 @@ const points = Array.from({ length: DOTS }, (_, i) => {
     band: Math.min(BANDS - 1, Math.floor(Math.abs(y) * BANDS)),
     hue: Math.atan2(y, Math.cos(a) * ring) / (2 * Math.PI) + 0.5, // where on the rainbow this dot sits
     seed: (i * 2.399) % (2 * Math.PI),
+    ...flight(Math.cos(a) * ring, y, Math.sin(a) * ring, i),
   };
 });
+
+// Almost any direction, only slightly outwards, so the dots don't leave in neat rows
+function flight(x, y, z, i) {
+  const dx = x * 0.4 + (rand(i, 1) - 0.5) * 2, dy = y * 0.4 + (rand(i, 2) - 0.5) * 2, dz = z * 0.4 + (rand(i, 3) - 0.5) * 2;
+  const len = Math.hypot(dx, dy, dz) || 1;
+  // cubed: most dots barely move, only a few fly far, which reads as scattering dust
+  return { fx: dx / len, fy: dy / len, fz: dz / len, far: 0.08 + 0.92 * rand(i, 4) ** 3, beat: 0.6 + rand(i, 5) * 1.2 };
+}
 
 // A color between pink, violet and blue; u goes 0 → 1 and wraps around
 function iridescent(u) {
@@ -93,22 +108,28 @@ export default function Orb({ source }) {
       const tint = Math.min(1, CALM_TINT + level * TINT); // silent: almost silver; speaking: colors flow in
 
       for (const p of points) {
+        // how far this dot has flown: the whole voice scatters the sphere, its own band adds a little life
+        const energy = Math.min(1, level * LOUD + bands[p.band] * 0.25);
+        // every dot breathes in its own rhythm (beat), so they don't move as one body
+        const fly = still ? 0 : SCATTER * energy * p.far * (0.55 + 0.45 * Math.sin(t * p.beat + p.seed * 3));
+        const px = p.x + p.fx * fly, py = p.y + p.fy * fly, pz = p.z + p.fz * fly;
+
         // turn around the vertical axis, then lean towards the viewer
-        const x = p.x * ca + p.z * sa;
-        const z0 = -p.x * sa + p.z * ca;
-        const y = p.y * ct - z0 * st;
-        const z = p.y * st + z0 * ct; // -1 = far side, +1 = facing you
+        const x = px * ca + pz * sa;
+        const z0 = -px * sa + pz * ca;
+        const y = py * ct - z0 * st;
+        const z = Math.min(1.5, py * st + z0 * ct); // -1 = far side, +1 = facing you
 
-        const push = still ? 0 : PUSH * bands[p.band] * (0.65 + 0.35 * Math.sin(t * 1.6 + p.seed));
         const scale = 2.6 / (2.6 - z); // perspective: closer dots sit further from the center
-        const r = R * breathe * (1 + push) * scale;
-        const front = (z + 1) / 2;
+        const r = R * breathe * scale;
+        const front = Math.min(1, Math.max(0, (z + 1) / 2));
+        const away = fly / SCATTER || 0; // 0 = on the sphere, 1 = flown the farthest
 
-        const mix = Math.min(1, tint + push * 2);
+        const mix = Math.min(1, tint + away);
         const [cr, cg, cb] = iridescent(p.hue + t * 0.05).map((c) => 225 + (c - 225) * mix);
-        ctx.fillStyle = `rgba(${cr | 0},${cg | 0},${cb | 0},${0.1 + front * 0.75})`;
+        ctx.fillStyle = `rgba(${cr | 0},${cg | 0},${cb | 0},${(0.1 + front * 0.75) * (1 - away * FADE)})`;
         ctx.beginPath();
-        ctx.arc(cx + x * r, cy + y * r, DOT * (0.45 + front * 1.05) * (1 + push * 1.2), 0, Math.PI * 2);
+        ctx.arc(cx + x * r, cy + y * r, DOT * (0.45 + front * 1.05), 0, Math.PI * 2);
         ctx.fill();
       }
       raf = requestAnimationFrame(frame);

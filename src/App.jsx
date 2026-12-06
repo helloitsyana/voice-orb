@@ -39,15 +39,21 @@ export default function App() {
   }
 
   const active = mode !== 'idle';
-  const status = { idle: 'Tap the mic and say something', mic: 'Listening…', demo: 'Playing a demo voice' }[mode];
+  // one or two words: they live in the middle of the sphere
+  const status = { idle: 'Tap the mic', mic: 'Listening', demo: 'Speaking' }[mode];
   const time = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
   return (
     <main>
-      <Orb source={source} />
+      {/* the stage: the sphere and the status written in its middle */}
+      <div className="stage">
+        <Orb source={source} />
+        {/* key: a new word is a new element, so it fades in again on every change */}
+        <p key={mode} className={mode === 'mic' ? 'status shimmer' : 'status'} aria-live="polite">{status}</p>
+      </div>
 
       <div className="controls">
-        <p className={mode === 'mic' ? 'status shimmer' : 'status'} aria-live="polite">{error || status}</p>
+        {error && <p className="error" role="alert">{error}</p>}
 
         {/* one glass button: a circle when idle, it stretches into a pill while listening */}
         <div className={active ? 'voice open' : 'voice'}>

@@ -39,9 +39,32 @@ main {
   padding: 0 24px 56px;
 }
 
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* the status sits exactly in the middle of the sphere; clicks pass through it */
 .status {
+  position: absolute;
+  inset: 0;
   margin: 0;
-  min-height: 1.5em;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-size: 17px;
+  letter-spacing: 0.01em;
+  color: rgb(237 237 239 / 0.85);
+  text-shadow: 0 0 18px rgb(11 11 12 / 0.9); /* keeps the word readable over bright dots */
+  animation: appear 0.6s ease-out both;
+}
+@keyframes appear { from { opacity: 0; filter: blur(6px); } }
+
+.error {
+  margin: 0;
+  max-width: 300px;
   font-size: 14px;
   color: var(--muted);
   text-align: center;
@@ -135,6 +158,7 @@ footer {
 }
 
 /* «Listening…»: a light runs through the text */
+.status.shimmer { place-items: unset; display: block; inset: auto; top: 50%; left: 50%; translate: -50% -50%; text-shadow: none; }
 .shimmer {
   background: linear-gradient(90deg, var(--muted) 0%, var(--text) 50%, var(--muted) 100%);
   background-size: 200% 100%;
@@ -146,6 +170,6 @@ footer {
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .rec, .shimmer { animation: none; }
+  .rec, .shimmer, .status { animation: none; }
   .voice { transition: none; }
 }
