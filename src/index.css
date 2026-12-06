@@ -48,45 +48,63 @@ main {
   text-wrap: balance;
 }
 
-/* the dark glass pill */
-.pill {
+/* Knobs for the stretch */
+:root {
+  --open-width: 170px;                     /* how wide the pill gets while listening */
+  --stretch: 0.5s cubic-bezier(0.32, 0.72, 0, 1); /* fast start, soft landing */
+}
+
+/* one glass shape: a 60px circle that stretches into a pill */
+.voice {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 14px;
+  justify-content: flex-end;   /* the button always sits at the right end */
+  width: 60px;
   height: 60px;
-  padding: 8px 8px 8px 8px;
   border-radius: 999px;
+  overflow: hidden;
   background: var(--glass);
   border: 1px solid var(--edge);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 20px 40px rgb(0 0 0 / 0.4);
+  transition: width var(--stretch);
 }
-.pill .time { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.voice.open { width: var(--open-width); }
 
-/* the field and the button sit side by side with a gap */
-.bar { display: flex; gap: 10px; }
-
-.field {
-  width: 240px;
-  padding: 0 24px;
+/* the dot and the timer: hidden in the circle, fade in once the pill has room */
+.recording {
+  position: absolute;
+  left: 22px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
   gap: 10px;
-  font-size: 15px;
-  color: var(--muted);
-  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
 }
+.open .recording { opacity: 1; transition: opacity 0.3s 0.2s; } /* wait 0.2s for the stretch */
+.time { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--muted); }
 
-/* the round button is the same glass, just a circle */
+/* the button fills the circle; while listening a soft disc appears behind the stop square */
 .round {
-  width: 60px;
-  padding: 0;
-  justify-content: center;
-  transition: background 0.2s, transform 0.15s;
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  transition: background 0.2s, transform 0.3s;
 }
-.round:hover { background: rgb(255 255 255 / 0.12); }
+.round:hover { background: rgb(255 255 255 / 0.06); }
+.open .round { background: rgb(255 255 255 / 0.1); transform: scale(0.76); }
 .round:active { transform: scale(0.92); }
-.round:focus-visible, .link:focus-visible { outline: 2px solid #9b8cff; outline-offset: 3px; }
-.stop span { width: 14px; height: 14px; border-radius: 3px; background: var(--text); }
+.link:focus-visible { outline: 2px solid #9b8cff; outline-offset: 3px; }
+.round:focus-visible { outline: 2px solid #9b8cff; outline-offset: -4px; } /* inside: the pill clips anything outside */
+.stop { width: 17px; height: 17px; border-radius: 3px; background: var(--text); }
 
 /* a red dot that pulses while recording */
 .rec {
@@ -129,4 +147,5 @@ footer {
 
 @media (prefers-reduced-motion: reduce) {
   .rec, .shimmer { animation: none; }
+  .voice { transition: none; }
 }

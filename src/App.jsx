@@ -38,6 +38,7 @@ export default function App() {
     setMode('idle');
   }
 
+  const active = mode !== 'idle';
   const status = { idle: 'Tap the mic and say something', mic: 'Listening…', demo: 'Playing a demo voice' }[mode];
   const time = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
@@ -48,29 +49,15 @@ export default function App() {
       <div className="controls">
         <p className={mode === 'mic' ? 'status shimmer' : 'status'} aria-live="polite">{error || status}</p>
 
-        {/* a field on the left, a separate round button on the right */}
-        <div className="bar">
-          {mode === 'idle' ? (
-            // the whole field is clickable too; screen readers hear only the round button
-            <div className="pill field" onClick={talk} aria-hidden>
-              Talk to the orb
-            </div>
-          ) : (
-            <div className="pill field">
-              <span className="rec" aria-hidden />
-              <span className="time">{time}</span>
-            </div>
-          )}
-
-          {mode === 'idle' ? (
-            <button className="pill round" onClick={talk} aria-label="Start talking">
-              <MicIcon />
-            </button>
-          ) : (
-            <button className="pill round stop" onClick={stop} aria-label="Stop">
-              <span />
-            </button>
-          )}
+        {/* one glass button: a circle when idle, it stretches into a pill while listening */}
+        <div className={active ? 'voice open' : 'voice'}>
+          <span className="recording" aria-hidden={!active}>
+            <span className="rec" />
+            <span className="time">{time}</span>
+          </span>
+          <button className="round" onClick={active ? stop : talk} aria-label={active ? 'Stop' : 'Start talking'}>
+            {active ? <span className="stop" /> : <MicIcon />}
+          </button>
         </div>
 
         <button className={mode === 'idle' ? 'link' : 'link gone'} onClick={demo} tabIndex={mode === 'idle' ? 0 : -1}>
