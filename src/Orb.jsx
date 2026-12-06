@@ -8,8 +8,8 @@ const HOLE = 0.84;   // the empty window in the middle for the status text (0.84
 const SPARKLE = 0.45; // how strongly the dots twinkle (0 = steady light)
 const SPIN = 0.023;  // rotation speed when silent (0.023 ≈ one turn in 4.5 minutes)
 const SPIN_BOOST = 0.07; // how much the voice speeds up the rotation
-const SCATTER = 1.1; // how far the farthest dots fly at full voice (1.1 = a bit more than the radius)
-const LOUD = 6;      // how much voice it takes to scatter: bigger = scatters at a quieter voice
+const SCATTER = 0.4; // how far the farthest dots fly at full voice (0.4 = 40% of the radius)
+const LOUD = 4;      // how much voice it takes to scatter: bigger = scatters at a quieter voice
 const FADE = 0.7;    // how much a flying dot fades, like dust (0 = no fading)
 const RISE = 0.05;   // how fast the dots follow a louder voice (1 = instantly, 0.05 = very slowly)
 const FALL = 0.018;  // how fast they settle back when the voice gets quieter
