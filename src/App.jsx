@@ -49,9 +49,10 @@ export default function App() {
   // mic button: on → the assistant starts listening; off → it stops hearing you
   function toggleMic() {
     if (micOn.current) return micOff();
-    isDemo.current = false;
     switchMic(true);
-    listen();
+    if (mode === 'off') { isDemo.current = false; listen(); } // entering: a real conversation with your mic
+    else if (mode === 'muted') listen();                       // inside: carry on (the demo stays a demo)
+    // thinking or speaking: just remember it; it listens once it has finished answering
   }
 
   // the demo link: like turning the mic on, but a pretend user talks
@@ -94,7 +95,7 @@ export default function App() {
     if (id !== turn.current || !micOn.current) {
       source.current?.close();
       source.current = null;
-      if (id === turn.current) setMode('muted');
+      if (id === turn.current) setMode((m) => (m === 'off' ? 'off' : 'muted')); // never entered: stay outside
       return;
     }
     setMode('listening');
@@ -104,18 +105,18 @@ export default function App() {
   // Nobody presses «send» in a conversation: a pause is the signal.
   useEffect(() => {
     if (mode !== 'listening') return;
-    let start, spoke = false, lastLoud, raf;
-    function check(now) {
-      start ??= now; // the first frame marks when listening began
+    // a plain timer, not animation frames: those stop in a hidden tab, and the assistant would never answer
+    let start, spoke = false, lastLoud;
+    const id = setInterval(() => {
+      const now = Date.now();
+      start ??= now; // the first check marks when listening began
       const bands = source.current?.read() ?? [];
       const loudness = bands.reduce((a, b) => a + b, 0) / (bands.length || 1);
       if (loudness > SPEECH_LEVEL) { spoke = true; lastLoud = now; }
-      if (spoke && now - lastLoud > PAUSE_MS) return think();   // you spoke, then paused
-      if (!spoke && now - start > GIVE_UP_MS) return stopListening(); // a long silence: the mic turns off
-      raf = requestAnimationFrame(check);
-    }
-    raf = requestAnimationFrame(check);
-    return () => cancelAnimationFrame(raf);
+      if (spoke && now - lastLoud > PAUSE_MS) { clearInterval(id); think(); }          // you spoke, then paused
+      else if (!spoke && now - start > GIVE_UP_MS) { clearInterval(id); stopListening(); } // a long silence: mic off
+    }, 50);
+    return () => clearInterval(id);
   }, [mode]);
 
   // 2. Thinking: the mic is closed, the orb waits for the «answer»
@@ -187,7 +188,7 @@ export default function App() {
           </button>
         </div>
 
-        <button className={inside ? 'link gone' : 'link'} onClick={startDemo} tabIndex={inside ? -1 : 0}>
+        <button className={inside ? 'link gone' : 'link'} onClick={startDemo} disabled={inside}>
           No mic? Try a demo conversation
         </button>
       </div>
@@ -200,7 +201,10 @@ export default function App() {
 // If the browser can't speak, it waits about as long as reading would take.
 function say(text) {
   return new Promise((done) => {
-    const fallback = () => setTimeout(done, text.split(' ').length * 380);
+    const words = text.split(' ').length;
+    const fallback = () => setTimeout(done, words * 380);
+    // safety net: Chrome sometimes never reports the end of speech; don't get stuck in «Speaking»
+    setTimeout(done, words * 600 + 3000);
     if (!('speechSynthesis' in window)) return fallback();
     const line = new SpeechSynthesisUtterance(text);
     line.lang = 'en-US';

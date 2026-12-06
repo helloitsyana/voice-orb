@@ -43,7 +43,8 @@ export function fakeVoice() {
     read() {
       const t = (performance.now() - start) / 1000;
       // syllables about 4 times a second, grouped into phrases with short pauses
-      const syllable = Math.max(0, Math.sin(t * 4 * Math.PI)) ** 2;
+      // the rhythm wobbles a little, like real speech (and a perfectly regular beat could hide from a slow checker)
+      const syllable = Math.max(0, Math.sin(t * 4 * Math.PI + Math.sin(t * 1.3) * 2.5)) ** 2;
       const phrase = Math.max(0, Math.sin(t * 0.9) + 0.35);
       const loud = Math.min(1, syllable * phrase);
       return Array.from({ length: BANDS }, (_, b) => {
