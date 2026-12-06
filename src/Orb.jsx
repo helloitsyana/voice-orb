@@ -14,18 +14,8 @@ const FADE = 0.7;    // how much a flying dot fades, like dust (0 = no fading)
 const RISE = 0.05;   // how fast the dots follow a louder voice (1 = instantly, 0.05 = very slowly)
 const FALL = 0.018;  // how fast they settle back when the voice gets quieter
 const DOT = 1;       // dot size
-const TINT = 7;        // how quickly the voice paints the dots (bigger = more color at a quiet voice)
-const CALM_TINT = 0.12; // a hint of color even in silence
-// Colors of light through a prism (thin-film iridescence), taken from the reference:
-// amber → gold → icy white-blue → turquoise → electric violet → magenta, and around again
-const COLORS = [
-  [235, 150, 60],   // amber
-  [245, 215, 110],  // gold
-  [215, 240, 255],  // icy white-blue
-  [70, 215, 225],   // turquoise
-  [105, 85, 255],   // electric violet
-  [215, 70, 220],   // magenta
-];
+const HALO = 4000;   // tiny dots in a soft fringe around the outer edge
+const HALO_SPREAD = 0.14; // how far the fringe reaches outside the sphere (0.14 = 14% of the radius)
 
 // A repeatable «random» number 0…1 for dot i: the same every reload, so the cloud keeps its shape
 const rand = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -34,18 +24,22 @@ const rand = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
 // Seen from the front, a shell looks denser at the edge and see-through in the middle.
 // Each dot listens to one band: dots at the equator hear the low voice, dots near the poles the high voice.
 // Each dot also gets its own way to fly when the sphere scatters: a direction and a distance.
-const points = Array.from({ length: DOTS }, (_, i) => {
+// The first DOTS dots make the shell; the next HALO dots are a fine fringe just outside it.
+const points = Array.from({ length: DOTS + HALO }, (_, i) => {
+  const halo = i >= DOTS;
   const y0 = rand(i, 6) * 2 - 1;                 // a random point on the sphere…
   const ring = Math.sqrt(1 - y0 * y0);
   const a = rand(i, 7) * Math.PI * 2;
-  const depth = 1 - SHELL * rand(i, 8) ** 1.5;   // …pushed a little inside, most dots stay near the surface
+  const depth = halo
+    ? 1 + HALO_SPREAD * rand(i, 8) ** 2          // …the fringe: a little outside, thinning out further away
+    : 1 - SHELL * rand(i, 8) ** 1.5;             // …the shell: a little inside, most dots stay near the surface
   const x = Math.cos(a) * ring * depth, y = y0 * depth, z = Math.sin(a) * ring * depth;
   return {
     x, y, z,
     band: Math.min(BANDS - 1, Math.floor(Math.abs(y0) * BANDS)),
-    hue: Math.atan2(y0, Math.cos(a) * ring) / (2 * Math.PI) + 0.5, // where on the rainbow this dot sits
     seed: rand(i, 9) * Math.PI * 2,
-    size: 0.35 + 1.6 * rand(i, 10) ** 4,         // mostly tiny, a few bigger sparkles
+    size: halo ? 0.2 + 0.25 * rand(i, 10) : 0.35 + 1.6 * rand(i, 10) ** 4, // fringe: all tiny; shell: a few bigger sparkles
+    glow: halo ? 0.6 : 1,                        // the fringe is a little dimmer
     ...flight(x, y, z, i),
   };
 });
@@ -56,13 +50,6 @@ function flight(x, y, z, i) {
   const len = Math.hypot(dx, dy, dz) || 1;
   // cubed: most dots barely move, only a few fly far, which reads as scattering dust
   return { fx: dx / len, fy: dy / len, fz: dz / len, far: 0.08 + 0.92 * rand(i, 4) ** 3, beat: 0.6 + rand(i, 5) * 1.2 };
-}
-
-// A color from the prism palette; u goes 0 → 1 and wraps around
-function iridescent(u) {
-  const k = (((u % 1) + 1) % 1) * COLORS.length;
-  const a = COLORS[Math.floor(k)], b = COLORS[(Math.floor(k) + 1) % COLORS.length], f = k % 1;
-  return a.map((v, i) => v + (b[i] - v) * f);
 }
 
 // source: a ref to a sound source with read() (see voice.js), or null when silent
@@ -114,7 +101,6 @@ export default function Orb({ source }) {
 
       const breathe = 1 + 0.015 * Math.sin(t * 1.3); // even in silence it breathes a little
       const [ca, sa] = [Math.cos(angle), Math.sin(angle)];
-      const tint = Math.min(1, CALM_TINT + level * TINT); // silent: almost silver; speaking: colors flow in
 
       for (const p of points) {
         // how far this dot has flown: the whole voice scatters the sphere, its own band adds a little life
@@ -134,13 +120,11 @@ export default function Orb({ source }) {
         const front = Math.min(1, Math.max(0, (z + 1) / 2));
         const away = fly / SCATTER || 0; // 0 = on the sphere, 1 = flown the farthest
 
-        const mix = Math.min(1, tint + away);
-        const [cr, cg, cb] = iridescent(p.hue + t * 0.05).map((c) => 225 + (c - 225) * mix);
         // dots that land in the middle fade out softly, so the status word has a clear window
         const fromCenter = Math.hypot(x, y) * scale; // 0 = the very middle, 1 = the edge of the sphere
         const clear = Math.min(1, Math.max(0, (fromCenter - HOLE * 0.55) / (HOLE * 0.45)));
         const twinkle = 1 - SPARKLE * (0.5 + 0.5 * Math.sin(t * p.beat * 2.5 + p.seed * 7)); // each dot flickers on its own
-        ctx.fillStyle = `rgba(${cr | 0},${cg | 0},${cb | 0},${(0.25 + front * 0.6) * twinkle * clear * (1 - away * FADE)})`;
+        ctx.fillStyle = `rgba(255,255,255,${(0.25 + front * 0.6) * p.glow * twinkle * clear * (1 - away * FADE)})`; // white only
         ctx.beginPath();
         ctx.arc(cx + x * r, cy + y * r, DOT * p.size * (0.7 + front * 0.6), 0, Math.PI * 2);
         ctx.fill();
