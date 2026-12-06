@@ -23,11 +23,9 @@ const glue = (text) => text.replace(/(?<=^|\s)([\p{L}’]{1,3}) /gu, '$1 ');
 // silence: a sound source that never hears anything (the demo user after they've said their lines)
 const quiet = { read: () => null, close() {} };
 
-// One screen, always with the assistant. Two controls:
-//   mic: does the assistant hear you? (off = muted, you're still in the conversation)
-//   ✕: leave the conversation
-// off → (mic on) → listening → thinking → speaking → listening …
-//   mic off → muted (✕ still works) · ✕ → off (the demo link comes back)
+// One screen, one button. The mic is the conversation:
+//   on  → listening → thinking → speaking → listening …
+//   off → everything stops at once (even mid-sentence), the demo link comes back
 export default function App() {
   const source = useRef(null);   // the sound the orb follows: your mic, a pretend voice or nothing
   const timer = useRef(null);    // the pending «next step», so it can be cancelled
@@ -46,13 +44,12 @@ export default function App() {
     setMic(on);
   }
 
-  // mic button: on → the assistant starts listening; off → it stops hearing you
+  // the mic button: on → a conversation with your mic; off → stop everything
   function toggleMic() {
-    if (micOn.current) return micOff();
+    if (micOn.current) return stop();
+    isDemo.current = false;
     switchMic(true);
-    if (mode === 'off') { isDemo.current = false; listen(); } // entering: a real conversation with your mic
-    else if (mode === 'muted') listen();                       // inside: carry on (the demo stays a demo)
-    // thinking or speaking: just remember it; it listens once it has finished answering
+    listen();
   }
 
   // the demo link: like turning the mic on, but a pretend user talks
@@ -61,21 +58,6 @@ export default function App() {
     demo.current = DEMO_LINES;
     switchMic(true);
     listen();
-  }
-
-  // Mic off. If the assistant is in the middle of an answer, it finishes it, then waits.
-  function micOff() {
-    if (mode === 'listening') stopListening();
-    else switchMic(false);
-  }
-
-  // stop hearing you and wait with the mic off
-  function stopListening() {
-    switchMic(false);
-    turn.current++;
-    source.current?.close();
-    source.current = null;
-    setMode('muted');
   }
 
   // 1. Listening: to your mic, or to the pretend user in the demo
@@ -88,14 +70,14 @@ export default function App() {
     } catch {
       setError('The microphone is blocked. Allow it in the browser, or try the demo.');
       switchMic(false);
-      setMode((m) => (m === 'off' ? 'off' : 'muted')); // outside a conversation, stay outside
+      setMode('off');
       return;
     }
     // switched off or stopped while the mic was opening: let it go
     if (id !== turn.current || !micOn.current) {
       source.current?.close();
       source.current = null;
-      if (id === turn.current) setMode((m) => (m === 'off' ? 'off' : 'muted')); // never entered: stay outside
+      if (id === turn.current) setMode('off');
       return;
     }
     setMode('listening');
@@ -114,7 +96,7 @@ export default function App() {
       const loudness = bands.reduce((a, b) => a + b, 0) / (bands.length || 1);
       if (loudness > SPEECH_LEVEL) { spoke = true; lastLoud = now; }
       if (spoke && now - lastLoud > PAUSE_MS) { clearInterval(id); think(); }          // you spoke, then paused
-      else if (!spoke && now - start > GIVE_UP_MS) { clearInterval(id); stopListening(); } // a long silence: mic off
+      else if (!spoke && now - start > GIVE_UP_MS) { clearInterval(id); stop(); }    // a long silence: mic off
     }, 50);
     return () => clearInterval(id);
   }, [mode]);
@@ -130,7 +112,7 @@ export default function App() {
   }
 
   // 3. Speaking: the browser reads the answer aloud, the orb moves with a pretend voice.
-  // Then: mic on → it listens to you again; mic off → it waits.
+  // Then it listens to you again: the conversation goes on.
   function speak() {
     const id = turn.current;
     const text = REPLIES[answers.current++ % REPLIES.length];
@@ -141,12 +123,11 @@ export default function App() {
       if (id !== turn.current) return; // stopped meanwhile
       source.current?.close();
       source.current = null;
-      if (micOn.current) listen();
-      else setMode('muted');
+      listen();
     });
   }
 
-  // ✕ leave the conversation: no answer, no listening
+  // mic off: everything stops at once — listening, thinking, even an answer mid-sentence
   function stop() {
     turn.current++;
     clearTimeout(timer.current);
@@ -160,8 +141,8 @@ export default function App() {
   }
 
   // one or two words: they live in the middle of the sphere
-  const status = { off: 'Mic off', muted: 'Muted', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking' }[mode];
-  const inside = mode !== 'off'; // in a conversation: ✕ works, the demo link hides
+  const status = { off: 'Mic off', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking' }[mode];
+  const inside = mic || mode !== 'off'; // in a conversation: the demo link hides
 
   return (
     <main>
@@ -182,9 +163,6 @@ export default function App() {
           <button className={mic ? 'btn mic on' : 'btn mic'} onClick={toggleMic} aria-pressed={mic}
             aria-label="Microphone">
             {mic ? <MicIcon /> : <MicOffIcon />}
-          </button>
-          <button className="btn" onClick={stop} disabled={!inside} aria-label="Leave the conversation">
-            <CloseIcon />
           </button>
         </div>
 
@@ -231,15 +209,6 @@ function MicOffIcon() {
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
       <rect x="9" y="3" width="6" height="11" rx="3" />
       <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M4 4l16 16" />
-    </svg>
-  );
-}
-
-// ✕: stop
-function CloseIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <path d="M7 7l10 10M17 7L7 17" />
     </svg>
   );
 }

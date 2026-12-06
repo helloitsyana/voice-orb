@@ -84,8 +84,8 @@ main {
   text-wrap: balance;
 }
 
-/* two round glass buttons side by side: the mic switch and ✕ */
-.bar { display: flex; gap: 16px; }
+/* the mic switch: one round glass button */
+.bar { display: flex; }
 
 .btn {
   width: 60px;
@@ -103,7 +103,6 @@ main {
 }
 .btn:hover { background: rgb(255 255 255 / 0.1); }
 .btn:active { scale: 0.92; }
-.btn:disabled { opacity: 0.35; cursor: default; scale: 1; background: var(--glass); } /* nothing to stop yet */
 .btn:focus-visible, .link:focus-visible { outline: 2px solid #9b8cff; outline-offset: 3px; }
 
 /* mic on: the button lights up white, so it's clear at a glance that you can be heard */
