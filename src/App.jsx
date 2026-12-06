@@ -2,78 +2,150 @@ import { useEffect, useRef, useState } from 'react';
 import Orb from './Orb';
 import { openMic, fakeVoice } from './voice';
 
+// Knobs
+const THINK_MS = 1800;  // how long the assistant «thinks» before it answers
+const DEMO_TALK_MS = 3500; // in the demo, how long the pretend user speaks before the assistant answers
+
+// The assistant is simulated: it answers with one of these lines, in turn
+const REPLIES = [
+  'Sure. I moved your meeting to four and let everyone know.',
+  'It’s twelve degrees and cloudy. Take a light jacket.',
+  'Done. Focus mode is on, and notifications are paused for an hour.',
+];
+
+// Line-break rule: short words (to, and, a, for, an…) never stay alone at the end of a line.
+// A non-breaking space ( ) glues each of them to the next word.
+const glue = (text) => text.replace(/(?<=^|\s)([\p{L}’]{1,3}) /gu, '$1 ');
+
+// One conversation turn:
+// idle → listening (you speak) → thinking → speaking (the assistant answers) → idle
 export default function App() {
-  const source = useRef(null);          // the sound the orb listens to (mic, demo or nothing)
-  const [mode, setMode] = useState('idle'); // idle · mic · demo
+  const source = useRef(null);   // the sound the orb follows: your mic, a pretend voice or nothing
+  const timer = useRef(null);    // the pending «next step», so it can be cancelled
+  const turn = useRef(0);        // counts turns, so a late answer from an old turn is ignored
+  const answers = useRef(0);     // which reply comes next
+  const [mode, setMode] = useState('idle');
+  const [reply, setReply] = useState('');
   const [error, setError] = useState('');
   const [seconds, setSeconds] = useState(0);
 
-  // the timer in the pill counts while something is playing
+  // the timer in the pill counts while you speak
   useEffect(() => {
-    if (mode === 'idle') return;
-    setSeconds(0);
+    if (mode !== 'listening') return;
     const id = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(id);
   }, [mode]);
 
-  async function talk() {
+  // 1. Listening: to your mic, or to a pretend user in the demo
+  async function listen(demo) {
+    const id = ++turn.current;
     setError('');
+    setReply('');
+    setSeconds(0);
     try {
-      source.current = await openMic();
-      setMode('mic');
+      source.current = demo ? fakeVoice() : await openMic();
     } catch {
-      setError('The microphone is blocked. Allow it in the browser, or play the demo voice.');
+      setError('The microphone is blocked. Allow it in the browser, or try the demo.');
+      return;
     }
+    if (id !== turn.current) return;
+    setMode('listening');
+    if (demo) timer.current = setTimeout(think, DEMO_TALK_MS); // the pretend user finishes on their own
   }
 
-  function demo() {
-    setError('');
+  // 2. Thinking: the mic is off, the orb waits for the «answer»
+  function think() {
+    clearTimeout(timer.current);
+    source.current?.close();
+    source.current = null;
+    setMode('thinking');
+    timer.current = setTimeout(speak, THINK_MS);
+  }
+
+  // 3. Speaking: the browser reads the answer aloud, the orb moves with a pretend voice
+  function speak() {
+    const id = turn.current;
+    const text = REPLIES[answers.current++ % REPLIES.length];
+    setReply(text);
     source.current = fakeVoice();
-    setMode('demo');
+    setMode('speaking');
+    say(text).then(() => {
+      if (id === turn.current) finish(); // only if nobody has started a new turn meanwhile
+    });
   }
 
-  function stop() {
+  // back to idle: also what the stop button does at any moment
+  function finish() {
+    turn.current++;
+    clearTimeout(timer.current);
+    window.speechSynthesis?.cancel(); // stop talking mid-sentence
     source.current?.close();
     source.current = null;
     setMode('idle');
   }
 
-  const active = mode !== 'idle';
-  // one or two words: they live in the middle of the sphere
-  const status = { idle: 'Tap the mic', mic: 'Listening', demo: 'Speaking' }[mode];
+  // what the round button does and shows in each state
+  const button = {
+    idle: { onClick: () => listen(false), label: 'Start talking', icon: <MicIcon /> },
+    listening: { onClick: think, label: 'Done, send', icon: <SendIcon /> },
+    thinking: { onClick: finish, label: 'Stop', icon: <span className="stop" /> },
+    speaking: { onClick: finish, label: 'Stop', icon: <span className="stop" /> },
+  }[mode];
+
+  // one word: it lives in the middle of the sphere
+  const status = { idle: 'Tap the mic', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking' }[mode];
   const time = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  const open = mode === 'listening';
 
   return (
     <main>
       {/* the stage: the sphere and the status written in its middle */}
       <div className="stage">
-        <Orb source={source} />
+        <Orb source={source} mood={mode} />
         {/* key: a new word is a new element, so it fades in again on every change */}
-        <p key={mode} className={mode === 'mic' ? 'status shimmer' : 'status'} aria-live="polite">{status}</p>
+        <p key={mode} className={mode === 'thinking' ? 'status shimmer' : 'status'} aria-live="polite">{status}</p>
       </div>
 
       <div className="controls">
+        {/* subtitles: the answer is readable even with the sound off */}
+        <p className={mode === 'speaking' ? 'caption' : 'caption gone'} aria-live="polite">{glue(reply)}</p>
         {error && <p className="error" role="alert">{error}</p>}
 
-        {/* one glass button: a circle when idle, it stretches into a pill while listening */}
-        <div className={active ? 'voice open' : 'voice'}>
-          <span className="recording" aria-hidden={!active}>
+        {/* one glass button: a circle, it stretches into a pill while you speak */}
+        <div className={open ? 'voice open' : 'voice'}>
+          <span className="recording" aria-hidden={!open}>
             <span className="rec" />
             <span className="time">{time}</span>
           </span>
-          <button className="round" onClick={active ? stop : talk} aria-label={active ? 'Stop' : 'Start talking'}>
-            {active ? <span className="stop" /> : <MicIcon />}
+          <button className="round" onClick={button.onClick} aria-label={button.label}>
+            {button.icon}
           </button>
         </div>
 
-        <button className={mode === 'idle' ? 'link' : 'link gone'} onClick={demo} tabIndex={mode === 'idle' ? 0 : -1}>
-          No mic? Play a demo voice
+        <button className={mode === 'idle' ? 'link' : 'link gone'} onClick={() => listen(true)} tabIndex={mode === 'idle' ? 0 : -1}>
+          No mic? Try a demo conversation
         </button>
       </div>
 
-      <footer>Voice Orb · dots that listen</footer>
+      <footer>Voice Orb · a voice assistant made of dust</footer>
     </main>
   );
+}
+
+// Reads the text aloud with the browser's own voice; resolves when it has finished.
+// If the browser can't speak, it waits about as long as reading would take.
+function say(text) {
+  return new Promise((done) => {
+    const fallback = () => setTimeout(done, text.split(' ').length * 380);
+    if (!('speechSynthesis' in window)) return fallback();
+    const line = new SpeechSynthesisUtterance(text);
+    line.lang = 'en-US';
+    line.rate = 1;
+    line.onend = done;
+    line.onerror = fallback;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(line);
+  });
 }
 
 function MicIcon() {
@@ -81,6 +153,15 @@ function MicIcon() {
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
       <rect x="9" y="3" width="6" height="11" rx="3" />
       <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+    </svg>
+  );
+}
+
+// an arrow up: «I'm done, send it»
+function SendIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 19V5M6 11l6-6 6 6" />
     </svg>
   );
 }

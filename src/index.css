@@ -62,6 +62,20 @@ main {
 }
 @keyframes appear { from { opacity: 0; filter: blur(6px); } }
 
+/* subtitles for the answer; the space is kept even when empty, so the button doesn't jump */
+.caption {
+  margin: 0;
+  max-width: 320px;
+  min-height: 2.9em;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--text);
+  text-align: center;
+  text-wrap: balance;
+  transition: opacity 0.5s, translate 0.5s;
+}
+.caption.gone { opacity: 0; translate: 0 6px; }
+
 .error {
   margin: 0;
   max-width: 300px;

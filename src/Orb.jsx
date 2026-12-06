@@ -17,6 +17,14 @@ const DOT = 1;       // dot size
 const HALO = 4000;   // tiny dots in a soft fringe around the outer edge
 const HALO_SPREAD = 0.14; // how far the fringe reaches outside the sphere (0.14 = 14% of the radius)
 
+// Knobs for each state
+const LISTEN_SCATTER = 0.5; // while listening the dust only stirs: half the scatter of speaking
+const THINK_SPIN = 0.9;     // thinking: how much faster the ring turns
+const THINK_SHRINK = 0.06;  // thinking: how much the ring draws in (0.06 = 6% smaller)
+const THINK_RUN = 2.2;      // thinking: how fast the bright arc runs around the ring
+const THINK_DIM = 0.8;      // thinking: how dark the ring gets outside the bright arc
+const BLEND = 0.04;         // how softly the orb moves from one state into the next
+
 // A repeatable «random» number 0…1 for dot i: the same every reload, so the cloud keeps its shape
 const rand = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 
@@ -53,8 +61,12 @@ function flight(x, y, z, i) {
 }
 
 // source: a ref to a sound source with read() (see voice.js), or null when silent
-export default function Orb({ source }) {
+// mood: idle · listening · thinking · speaking
+export default function Orb({ source, mood }) {
   const canvas = useRef(null);
+  // the animation loop reads the mood from here, so changing it doesn't restart the loop
+  const moodNow = useRef(mood);
+  useEffect(() => { moodNow.current = mood; }, [mood]);
 
   useEffect(() => {
     const el = canvas.current;
@@ -62,6 +74,7 @@ export default function Orb({ source }) {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const bands = new Float32Array(BANDS);
     let raf, last = performance.now(), angle = 0, level = 0;
+    let think = 0, stir = 1; // 0…1 how much the orb is «thinking»; how strong the scatter is right now
 
     // sharp on retina screens: draw at 2× the pixels and scale back
     function fit() {
@@ -89,9 +102,13 @@ export default function Orb({ source }) {
         sum += bands[b];
       }
       level += (sum / BANDS - level) * 0.03;
-      angle += dt * (still ? SPIN * 0.3 : SPIN + level * SPIN_BOOST);
+      // 2. Blend into the current state, a little every frame
+      const m = moodNow.current;
+      think += ((m === 'thinking' ? 1 : 0) - think) * BLEND;
+      stir += ((m === 'listening' ? LISTEN_SCATTER : 1) - stir) * BLEND;
+      angle += dt * (still ? SPIN * 0.3 : SPIN + level * SPIN_BOOST + think * THINK_SPIN);
 
-      // 2. Draw
+      // 3. Draw
       const { width: w, height: h } = el.getBoundingClientRect();
       ctx.globalCompositeOperation = 'source-over';
       ctx.clearRect(0, 0, w, h);
@@ -99,14 +116,14 @@ export default function Orb({ source }) {
 
       const cx = w / 2, cy = h / 2, R = Math.min(w * 0.38, h * 0.3); // on a narrow phone the sphere may take more of the width
 
-      const breathe = 1 + 0.015 * Math.sin(t * 1.3); // even in silence it breathes a little
+      const breathe = (1 + 0.015 * Math.sin(t * 1.3)) * (1 - think * THINK_SHRINK); // breathes a little; draws in while thinking
       const [ca, sa] = [Math.cos(angle), Math.sin(angle)];
 
       for (const p of points) {
         // how far this dot has flown: the whole voice scatters the sphere, its own band adds a little life
         const energy = Math.min(1, level * LOUD + bands[p.band] * 0.25);
         // every dot breathes in its own rhythm (beat), so they don't move as one body
-        const fly = still ? 0 : SCATTER * energy * p.far * (0.55 + 0.45 * Math.sin(t * p.beat + p.seed * 3));
+        const fly = still ? 0 : SCATTER * stir * energy * p.far * (0.55 + 0.45 * Math.sin(t * p.beat + p.seed * 3));
         const px = p.x + p.fx * fly, py = p.y + p.fy * fly, pz = p.z + p.fz * fly;
 
         // turn like clock hands: around the axis that points at you.
@@ -123,8 +140,11 @@ export default function Orb({ source }) {
         // dots that land in the middle fade out softly, so the status word has a clear window
         const fromCenter = Math.hypot(x, y) * scale; // 0 = the very middle, 1 = the edge of the sphere
         const clear = Math.min(1, Math.max(0, (fromCenter - HOLE * 0.55) / (HOLE * 0.45)));
+        // thinking: a bright arc runs clockwise around the ring, the rest dims
+        const arc = (0.5 + 0.5 * Math.cos(Math.atan2(y, x) - t * THINK_RUN)) ** 6;
+        const thinking = 1 - think * THINK_DIM * (1 - arc);
         const twinkle = 1 - SPARKLE * (0.5 + 0.5 * Math.sin(t * p.beat * 2.5 + p.seed * 7)); // each dot flickers on its own
-        ctx.fillStyle = `rgba(255,255,255,${(0.25 + front * 0.6) * p.glow * twinkle * clear * (1 - away * FADE)})`; // white only
+        ctx.fillStyle = `rgba(255,255,255,${(0.25 + front * 0.6) * p.glow * thinking * twinkle * clear * (1 - away * FADE)})`; // white only
         ctx.beginPath();
         ctx.arc(cx + x * r, cy + y * r, DOT * p.size * (0.7 + front * 0.6), 0, Math.PI * 2);
         ctx.fill();
