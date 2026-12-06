@@ -62,20 +62,28 @@ main {
   -webkit-backdrop-filter: blur(20px);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 20px 40px rgb(0 0 0 / 0.4);
 }
-.pill .label { padding-right: 18px; font-size: 15px; }
-.pill .time { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--muted); min-width: 3.2em; }
+.pill .time { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--muted); }
 
+/* the field and the button sit side by side with a gap */
+.bar { display: flex; gap: 10px; }
+
+.field {
+  width: 240px;
+  padding: 0 24px;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* the round button is the same glass, just a circle */
 .round {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(255 255 255 / 0.1);
+  width: 60px;
+  padding: 0;
+  justify-content: center;
   transition: background 0.2s, transform 0.15s;
 }
-.round:hover { background: rgb(255 255 255 / 0.16); }
+.round:hover { background: rgb(255 255 255 / 0.12); }
 .round:active { transform: scale(0.92); }
 .round:focus-visible, .link:focus-visible { outline: 2px solid #9b8cff; outline-offset: 3px; }
 .stop span { width: 14px; height: 14px; border-radius: 3px; background: var(--text); }
@@ -84,7 +92,6 @@ main {
 .rec {
   width: 8px;
   height: 8px;
-  margin-left: 14px;
   border-radius: 50%;
   background: var(--rec);
   animation: pulse 1.2s ease-in-out infinite;

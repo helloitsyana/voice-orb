@@ -2,13 +2,17 @@ import { useEffect, useRef } from 'react';
 import { BANDS } from './voice';
 
 // Knobs
-const DOTS = 1100;   // how many dots make the sphere
+const DOTS = 2000;   // how many dots make the sphere
 const TILT = 0.4;    // how much the sphere leans towards you, radians
-const SPIN = 0.18;   // rotation speed when silent; the voice spins it faster
-const PUSH = 0.32;   // how far the dots fly out at full voice (0.32 = 32% of the radius)
+const SPIN = 0.18;   // rotation speed when silent
+const SPIN_BOOST = 0.5; // how much the voice speeds up the rotation
+const PUSH = 0.55;   // how far the dots fly out at full voice (0.55 = 55% of the radius)
+const RISE = 0.05;   // how fast the dots follow a louder voice (1 = instantly, 0.05 = very slowly)
+const FALL = 0.018;  // how fast they settle back when the voice gets quieter
+const DOT = 0.75;    // dot size
 const TINT = 7;        // how quickly the voice paints the dots (bigger = more color at a quiet voice)
 const CALM_TINT = 0.12; // a hint of color even in silence
-const COLORS =[[255, 110, 199], [150, 110, 255], [70, 140, 255]]; // pink → violet → blue
+const COLORS = [[90, 225, 230], [95, 165, 255], [175, 155, 255]]; // turquoise → sky blue → lavender
 
 // Dots spread evenly over a sphere: the «golden angle» trick (Fibonacci sphere).
 // Each dot listens to one band: dots at the equator hear the low voice, dots near the poles the high voice.
@@ -64,11 +68,11 @@ export default function Orb({ source }) {
       let sum = 0;
       for (let b = 0; b < BANDS; b++) {
         const target = heard ? heard[b] : 0;
-        bands[b] += (target - bands[b]) * (target > bands[b] ? 0.5 : 0.07);
+        bands[b] += (target - bands[b]) * (target > bands[b] ? RISE : FALL);
         sum += bands[b];
       }
-      level += (sum / BANDS - level) * 0.1;
-      angle += dt * (still ? SPIN * 0.3 : SPIN + level * 1.4);
+      level += (sum / BANDS - level) * 0.03;
+      angle += dt * (still ? SPIN * 0.3 : SPIN + level * SPIN_BOOST);
 
       // 2. Draw
       const { width: w, height: h } = el.getBoundingClientRect();
@@ -78,8 +82,8 @@ export default function Orb({ source }) {
 
       const cx = w / 2, cy = h / 2, R = Math.min(w * 0.38, h * 0.3); // on a narrow phone the sphere may take more of the width
       const glow = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.7);
-      glow.addColorStop(0, `rgba(150,110,255,${0.04 + level * 0.4})`);
-      glow.addColorStop(0.45, `rgba(255,110,199,${level * 0.14})`);
+      glow.addColorStop(0, `rgba(95,165,255,${0.04 + level * 0.4})`);
+      glow.addColorStop(0.45, `rgba(90,225,230,${level * 0.14})`);
       glow.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
@@ -95,7 +99,7 @@ export default function Orb({ source }) {
         const y = p.y * ct - z0 * st;
         const z = p.y * st + z0 * ct; // -1 = far side, +1 = facing you
 
-        const push = still ? 0 : PUSH * bands[p.band] * (0.65 + 0.35 * Math.sin(t * 3 + p.seed));
+        const push = still ? 0 : PUSH * bands[p.band] * (0.65 + 0.35 * Math.sin(t * 1.6 + p.seed));
         const scale = 2.6 / (2.6 - z); // perspective: closer dots sit further from the center
         const r = R * breathe * (1 + push) * scale;
         const front = (z + 1) / 2;
@@ -104,7 +108,7 @@ export default function Orb({ source }) {
         const [cr, cg, cb] = iridescent(p.hue + t * 0.05).map((c) => 225 + (c - 225) * mix);
         ctx.fillStyle = `rgba(${cr | 0},${cg | 0},${cb | 0},${0.1 + front * 0.75})`;
         ctx.beginPath();
-        ctx.arc(cx + x * r, cy + y * r, (0.45 + front * 1.05) * (1 + push * 1.6), 0, Math.PI * 2);
+        ctx.arc(cx + x * r, cy + y * r, DOT * (0.45 + front * 1.05) * (1 + push * 1.2), 0, Math.PI * 2);
         ctx.fill();
       }
       raf = requestAnimationFrame(frame);

@@ -48,22 +48,30 @@ export default function App() {
       <div className="controls">
         <p className={mode === 'mic' ? 'status shimmer' : 'status'} aria-live="polite">{error || status}</p>
 
-        {mode === 'idle' ? (
-          <div className="pill">
-            <button className="round" onClick={talk} aria-label="Start talking">
+        {/* a field on the left, a separate round button on the right */}
+        <div className="bar">
+          {mode === 'idle' ? (
+            // the whole field is clickable too; screen readers hear only the round button
+            <div className="pill field" onClick={talk} aria-hidden>
+              Talk to the orb
+            </div>
+          ) : (
+            <div className="pill field">
+              <span className="rec" aria-hidden />
+              <span className="time">{time}</span>
+            </div>
+          )}
+
+          {mode === 'idle' ? (
+            <button className="pill round" onClick={talk} aria-label="Start talking">
               <MicIcon />
             </button>
-            <span className="label">Talk to the orb</span>
-          </div>
-        ) : (
-          <div className="pill">
-            <span className="rec" aria-hidden />
-            <span className="time">{time}</span>
-            <button className="round stop" onClick={stop} aria-label="Stop">
+          ) : (
+            <button className="pill round stop" onClick={stop} aria-label="Stop">
               <span />
             </button>
-          </div>
-        )}
+          )}
+        </div>
 
         <button className={mode === 'idle' ? 'link' : 'link gone'} onClick={demo} tabIndex={mode === 'idle' ? 0 : -1}>
           No mic? Play a demo voice
