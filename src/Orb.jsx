@@ -4,6 +4,7 @@ import { BANDS } from './voice';
 // Knobs
 const DOTS = 7000;   // how many dots make the sphere
 const SHELL = 0.18;  // how thick the layer of dust is (0 = a thin surface, 0.5 = half the sphere deep)
+const HOLE = 0.42;   // the empty window in the middle for the status text (0.42 = 42% of the radius)
 const SPARKLE = 0.45; // how strongly the dots twinkle (0 = steady light)
 const TILT = 0.4;    // how much the sphere leans towards you, radians
 const SPIN = 0.18;   // rotation speed when silent
@@ -142,8 +143,11 @@ export default function Orb({ source }) {
 
         const mix = Math.min(1, tint + away);
         const [cr, cg, cb] = iridescent(p.hue + t * 0.05).map((c) => 225 + (c - 225) * mix);
+        // dots that land in the middle fade out softly, so the status word has a clear window
+        const fromCenter = Math.hypot(x, y) * scale; // 0 = the very middle, 1 = the edge of the sphere
+        const clear = Math.min(1, Math.max(0, (fromCenter - HOLE * 0.55) / (HOLE * 0.45)));
         const twinkle = 1 - SPARKLE * (0.5 + 0.5 * Math.sin(t * p.beat * 2.5 + p.seed * 7)); // each dot flickers on its own
-        ctx.fillStyle = `rgba(${cr | 0},${cg | 0},${cb | 0},${(0.25 + front * 0.6) * twinkle * (1 - away * FADE)})`;
+        ctx.fillStyle = `rgba(${cr | 0},${cg | 0},${cb | 0},${(0.25 + front * 0.6) * twinkle * clear * (1 - away * FADE)})`;
         ctx.beginPath();
         ctx.arc(cx + x * r, cy + y * r, DOT * p.size * (0.7 + front * 0.6), 0, Math.PI * 2);
         ctx.fill();
