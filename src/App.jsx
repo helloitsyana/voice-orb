@@ -26,6 +26,7 @@ export default function App() {
   const timer = useRef(null);    // the pending «next step», so it can be cancelled
   const turn = useRef(0);        // counts turns, so a late answer from an old turn is ignored
   const answers = useRef(0);     // which reply comes next
+  const demo = useRef(false);    // is this a demo conversation (so «interrupt» listens to the demo again)
   const [mode, setMode] = useState('idle');
   const [reply, setReply] = useState('');
   const [error, setError] = useState('');
@@ -39,13 +40,14 @@ export default function App() {
   }, [mode]);
 
   // 1. Listening: to your mic, or to a pretend user in the demo
-  async function listen(demo) {
+  async function listen(isDemo) {
     const id = ++turn.current;
+    demo.current = isDemo;
     setError('');
     setReply('');
     setSeconds(0);
     try {
-      source.current = demo ? fakeVoice() : await openMic();
+      source.current = isDemo ? fakeVoice() : await openMic();
     } catch {
       setError('The microphone is blocked. Allow it in the browser, or try the demo.');
       return;
@@ -93,7 +95,15 @@ export default function App() {
     });
   }
 
-  // back to idle: also what the stop button does at any moment
+  // ■ while the assistant speaks: cut it off and listen to you straight away, like interrupting a person
+  function interrupt() {
+    window.speechSynthesis?.cancel();
+    source.current?.close();
+    source.current = null;
+    listen(demo.current);
+  }
+
+  // ✕ back to idle: cancel the conversation
   function finish() {
     turn.current++;
     clearTimeout(timer.current);
@@ -106,9 +116,9 @@ export default function App() {
   // what the round button does and shows in each state
   const button = {
     idle: { onClick: () => listen(false), label: 'Start talking', icon: <MicIcon /> },
-    listening: { onClick: finish, label: 'Stop', icon: <span className="stop" /> },
-    thinking: { onClick: finish, label: 'Stop', icon: <span className="stop" /> },
-    speaking: { onClick: finish, label: 'Stop', icon: <span className="stop" /> },
+    listening: { onClick: finish, label: 'Cancel', icon: <CloseIcon /> },  // ✕ ends the conversation
+    thinking: { onClick: finish, label: 'Cancel', icon: <CloseIcon /> },
+    speaking: { onClick: interrupt, label: 'Interrupt', icon: <span className="stop" /> }, // ■ your turn to speak
   }[mode];
 
   // one word: it lives in the middle of the sphere
@@ -172,6 +182,15 @@ function MicIcon() {
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
       <rect x="9" y="3" width="6" height="11" rx="3" />
       <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+    </svg>
+  );
+}
+
+// ✕: cancel
+function CloseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="M7 7l10 10M17 7L7 17" />
     </svg>
   );
 }
