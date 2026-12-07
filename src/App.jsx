@@ -8,6 +8,7 @@ const SPEECH_LEVEL = 0.08;  // how loud counts as speech (0…1); raise it in a 
 const PAUSE_MS = 1200;      // this much quiet after you spoke = you're done, the assistant answers
 const GIVE_UP_MS = 6000;    // if you say nothing for this long, the mic turns itself off
 const DEMO_LINES = 2;       // in the demo, how many times the pretend user speaks before going quiet
+const DEMO_SKIP = 1.7;      // in the demo, how much shorter the pretend user's line is (seconds): a quicker «Listening»
 
 // The assistant is simulated: it answers with one of these lines, in turn
 const REPLIES = [
@@ -66,7 +67,7 @@ export default function App() {
     setError('');
     try {
       if (!isDemo.current) source.current = await openMic();
-      else source.current = demo.current-- > 0 ? fakeVoice() : quiet;
+      else source.current = demo.current-- > 0 ? fakeVoice(DEMO_SKIP) : quiet;
     } catch {
       setError('The microphone is blocked. Allow it in the browser, or try the demo.');
       switchMic(false);

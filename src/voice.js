@@ -37,11 +37,12 @@ export async function openMic() {
 }
 
 // 2. A pretend voice: syllables that rise and fall. For people without a mic, and for recording the video.
-export function fakeVoice() {
+// skip: start this many seconds into the phrase, so it ends (and pauses) sooner
+export function fakeVoice(skip = 0) {
   const start = performance.now();
   return {
     read() {
-      const t = (performance.now() - start) / 1000;
+      const t = (performance.now() - start) / 1000 + skip;
       // syllables about 4 times a second, grouped into phrases with short pauses
       // the rhythm wobbles a little, like real speech (and a perfectly regular beat could hide from a slow checker)
       const syllable = Math.max(0, Math.sin(t * 4 * Math.PI + Math.sin(t * 1.3) * 2.5)) ** 2;
